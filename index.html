@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cut">
+<title>Generatore QR Code</title>
+<meta name="description" content="Genera QR code per link, testo, Wi-Fi e contatti, con colori, stile e un'immagine al centro. Scarica in PNG o SVG.">
+<meta name="theme-color" content="#f4f1ec">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23222'/%3E%3Cg fill='%23fff'%3E%3Crect x='5' y='5' width='9' height='9' rx='2'/%3E%3Crect x='18' y='5' width='9' height='9' rx='2'/%3E%3Crect x='5' y='18' width='9' height='9' rx='2'/%3E%3Crect x='18' y='18' width='4' height='4'/%3E%3Crect x='23' y='23' width='4' height='4'/%3E%3C/g%3E%3Cg fill='%23222'%3E%3Crect x='8' y='8' width='3' height='3'/%3E%3Crect x='21' y='8' width='3' height='3'/%3E%3Crect x='8' y='21' width='3' height='3'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="apple-touch-icon" id="touchIcon">
+<script src="/torna.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<style>
+  :root { --bg:#f4f1ec; --card:#fff; --ink:#222; --mut:#777; --line:#e3ded6; --acc:#e4572e; --ok:#2e8b57; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { padding:22px 20px 6px; max-width:1040px; margin:0 auto; }
+  h1 { margin:0; font-size:26px; letter-spacing:-.5px; }
+  header p { margin:4px 0 0; color:var(--mut); }
+  main { max-width:1040px; margin:0 auto; padding:14px 20px 40px; display:grid; grid-template-columns:1fr 400px; gap:20px; align-items:start; }
+  @media (max-width:820px){ main { grid-template-columns:1fr; } .anteprima { position:static !important; order:-1; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:16px; }
+  .card h2 { margin:0 0 12px; font-size:13px; text-transform:uppercase; letter-spacing:.8px; color:var(--mut); }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+  .tabs button { border:1px solid var(--line); background:#faf8f5; padding:7px 13px; border-radius:999px; cursor:pointer; font:inherit; }
+  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  label { display:block; font-size:13px; color:var(--mut); margin:10px 0 4px; }
+  input[type=text], input[type=password], input[type=tel], input[type=email], textarea, select {
+    width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:9px; font:inherit; background:#fff; color:var(--ink); }
+  textarea { min-height:90px; resize:vertical; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; }
+  .row > div { flex:1; min-width:130px; }
+  .col { display:flex; align-items:center; gap:8px; }
+  input[type=color] { width:44px; height:36px; border:1px solid var(--line); border-radius:8px; padding:2px; background:#fff; cursor:pointer; }
+  input[type=range] { width:100%; accent-color:var(--ink); }
+  .stili { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .stili button { border:1px solid var(--line); background:#faf8f5; border-radius:10px; padding:8px 4px 6px; cursor:pointer; font:inherit; font-size:12px; color:var(--mut); }
+  .stili button.on { border-color:var(--ink); color:var(--ink); background:#fff; box-shadow:0 0 0 1px var(--ink); }
+  .stili svg { display:block; margin:0 auto 4px; }
+  .drop { border:2px dashed var(--line); border-radius:12px; padding:16px; text-align:center; color:var(--mut); cursor:pointer; }
+  .drop.over { border-color:var(--ink); color:var(--ink); }
+  .logo-on { display:flex; align-items:center; gap:12px; }
+  .logo-on img { width:56px; height:56px; object-fit:contain; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .logo-on .grow { flex:1; }
+  .lnk { background:none; border:none; color:var(--acc); cursor:pointer; padding:0; font:inherit; }
+  .check { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:14px; color:var(--ink); }
+  .check input { width:17px; height:17px; accent-color:var(--ink); }
+  .anteprima { position:sticky; top:14px; }
+  .qrbox { background:repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0/16px 16px; border-radius:12px; padding:14px; display:flex; justify-content:center; }
+  #prev { width:100%; max-width:360px; height:auto; aspect-ratio:1; display:block; border-radius:4px; }
+  .stato { margin:12px 0 4px; font-size:14px; min-height:20px; }
+  .stato.ok { color:var(--ok); } .stato.ko { color:var(--acc); }
+  .info { font-size:12.5px; color:var(--mut); }
+  .btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .btn { border:none; border-radius:10px; padding:11px; font:inherit; font-weight:600; cursor:pointer; background:var(--ink); color:#fff; }
+  .btn.sec { background:#ece8e1; color:var(--ink); }
+  .btn:disabled { opacity:.4; cursor:default; }
+  .full { grid-column:1/-1; }
+  .vuoto { color:var(--mut); text-align:center; padding:60px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Generatore QR Code</h1>
+  <p>Link, testo, Wi‑Fi o contatto. Con un'immagine al centro, se vuoi. Tutto resta sul tuo dispositivo.</p>
+</header>
+
+<main>
+  <div>
+    <section class="card">
+      <h2>Contenuto</h2>
+      <div class="tabs" id="tabs">
+        <button data-t="testo" class="on">Link / testo</button>
+        <button data-t="wifi">Wi‑Fi</button>
+        <button data-t="contatto">Contatto</button>
+        <button data-t="email">Email</button>
+      </div>
+
+      <div data-p="testo">
+        <textarea id="testo" placeholder="https://esempio.it oppure qualsiasi testo">https://balzowits.github.io</textarea>
+      </div>
+
+      <div data-p="wifi" hidden>
+        <label>Nome della rete (SSID)</label>
+        <input type="text" id="wSsid" autocomplete="off">
+        <div class="row">
+          <div><label>Password</label><input type="text" id="wPass" autocomplete="off"></div>
+          <div><label>Protezione</label>
+            <select id="wSec"><option value="WPA">WPA / WPA2 / WPA3</option><option value="WEP">WEP</option><option value="nopass">Nessuna</option></select></div>
+        </div>
+        <label class="check"><input type="checkbox" id="wHid"> Rete nascosta</label>
+      </div>
+
+      <div data-p="contatto" hidden>
+        <div class="row">
+          <div><label>Nome</label><input type="text" id="cNome"></div>
+          <div><label>Cognome</label><input type="text" id="cCogn"></div>
+        </div>
+        <div class="row">
+          <div><label>Telefono</label><input type="tel" id="cTel"></div>
+          <div><label>Email</label><input type="email" id="cMail"></div>
+        </div>
+        <div class="row">
+          <div><label>Azienda</label><input type="text" id="cOrg"></div>
+          <div><label>Sito</label><input type="text" id="cUrl"></div>
+        </div>
+      </div>
+
+      <div data-p="email" hidden>
+        <label>Destinatario</label><input type="email" id="eTo">
+        <label>Oggetto</label><input type="text" id="eSub">
+        <label>Messaggio</label><textarea id="eBody"></textarea>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Immagine al centro</h2>
+      <div id="logoVuoto" class="drop" tabindex="0">Trascina qui un'immagine, incollala (Ctrl+V) o <u>sceglila</u><br><span class="info">PNG con sfondo trasparente o SVG rendono meglio</span></div>
+      <input type="file" id="logoFile" accept="image/*" hidden>
+      <div id="logoPieno" hidden>
+        <div class="logo-on">
+          <img id="logoImg" alt="">
+          <div class="grow">
+            <label style="margin-top:0">Dimensione <span id="logoPctTxt"></span></label>
+            <input type="range" id="logoPct" min="12" max="32" value="22">
+          </div>
+          <button class="lnk" id="logoVia">Togli</button>
+        </div>
+        <label class="check"><input type="checkbox" id="logoFondo" checked> Riquadro di sfondo dietro l'immagine</label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Aspetto</h2>
+      <label style="margin-top:0">Stile dei punti</label>
+      <div class="stili" id="stili">
+        <button data-s="quadrati" class="on"><svg width="34" height="34" viewBox="0 0 5 5"><path d="M0 0h2v1H0zM3 0h1v2H3zM1 2h2v1H1zM0 3h1v2H0zM2 4h3v1H2zM4 2h1v1H4z"/></svg>Quadrati</button>
+        <button data-s="arrotondati"><svg width="34" height="34" viewBox="0 0 5 5"><g><rect x="0" y="0" width="2" height="1" rx=".45"/><rect x="3" y="0" width="1" height="2" rx=".45"/><rect x="1" y="2" width="2" height="1" rx=".45"/><rect x="0" y="3" width="1" height="2" rx=".45"/><rect x="2" y="4" width="3" height="1" rx=".45"/><rect x="4" y="2" width="1" height="1" rx=".45"/></g></svg>Arrotondati</button>
+        <button data-s="punti"><svg width="34" height="34" viewBox="0 0 5 5"><g><circle cx=".5" cy=".5" r=".42"/><circle cx="1.5" cy=".5" r=".42"/><circle cx="3.5" cy=".5" r=".42"/><circle cx="3.5" cy="1.5" r=".42"/><circle cx="1.5" cy="2.5" r=".42"/><circle cx="2.5" cy="2.5" r=".42"/><circle cx="4.5" cy="2.5" r=".42"/><circle cx=".5" cy="3.5" r=".42"/><circle cx=".5" cy="4.5" r=".42"/><circle cx="2.5" cy="4.5" r=".42"/><circle cx="3.5" cy="4.5" r=".42"/><circle cx="4.5" cy="4.5" r=".42"/></g></svg>Punti</button>
+      </div>
+      <label class="check"><input type="checkbox" id="occhiTondi"> Angoli (i tre quadrati grandi) arrotondati</label>
+
+      <div class="row" style="margin-top:6px">
+        <div><label>Colore QR</label><div class="col"><input type="color" id="colFg" value="#111111"><span class="info" id="colFgTxt"></span></div></div>
+        <div><label>Sfondo</label><div class="col"><input type="color" id="colBg" value="#ffffff"><span class="info" id="colBgTxt"></span></div>
+          <label class="check" style="margin-top:6px"><input type="checkbox" id="trasp"> Trasparente</label></div>
+      </div>
+      <div class="row">
+        <div><label>Margine bianco <span id="margTxt"></span></label><input type="range" id="marg" min="0" max="6" value="3"></div>
+        <div><label>Correzione errori</label>
+          <select id="ecc"><option value="L">Bassa (7%)</option><option value="M" selected>Media (15%)</option><option value="Q">Alta (25%)</option><option value="H">Massima (30%)</option></select></div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="anteprima">
+    <section class="card">
+      <h2>Anteprima</h2>
+      <div class="qrbox"><canvas id="prev" width="720" height="720"></canvas></div>
+      <div id="vuoto" class="vuoto" hidden>Scrivi qualcosa per generare il QR</div>
+      <div class="stato" id="stato"></div>
+      <div class="info" id="dett"></div>
+      <label>Dimensione PNG</label>
+      <select id="dim"><option value="512">512 × 512 px</option><option value="1024" selected>1024 × 1024 px</option><option value="2048">2048 × 2048 px</option><option value="4096">4096 × 4096 px (stampa)</option></select>
+      <div class="btns">
+        <button class="btn" id="bPng">Scarica PNG</button>
+        <button class="btn" id="bSvg">Scarica SVG</button>
+        <button class="btn sec full" id="bCopia">Copia immagine</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = { tab:'testo', stile:'quadrati', logo:null, logoUrl:null, ultimo:null };
+
+/* ---------- contenuto ---------- */
+const escWifi = s => s.replace(/([\\;,:"])/g, '\\$1');
+const escVcf  = s => s.replace(/([\\;,])/g, '\\$1').replace(/\n/g, '\\n');
+function testoQR(){
+  const v = id => $(id).value.trim();
+  switch (S.tab){
+    case 'testo': return $('testo').value;
+    case 'wifi': {
+      if (!v('wSsid')) return '';
+      const sec = $('wSec').value;
+      return `WIFI:T:${sec};S:${escWifi(v('wSsid'))};` + (sec!=='nopass' ? `P:${escWifi($('wPass').value)};` : '') + ($('wHid').checked ? 'H:true;' : '') + ';';
+    }
+    case 'contatto': {
+      if (!v('cNome') && !v('cCogn') && !v('cTel') && !v('cMail')) return '';
+      const r = ['BEGIN:VCARD','VERSION:3.0', `N:${escVcf(v('cCogn'))};${escVcf(v('cNome'))};;;`, `FN:${escVcf((v('cNome')+' '+v('cCogn')).trim())}`];
+      if (v('cOrg'))  r.push('ORG:'+escVcf(v('cOrg')));
+      if (v('cTel'))  r.push('TEL;TYPE=CELL:'+v('cTel'));
+      if (v('cMail')) r.push('EMAIL:'+v('cMail'));
+      if (v('cUrl'))  r.push('URL:'+v('cUrl'));
+      r.push('END:VCARD');
+      return r.join('\r\n');
+    }
+    case 'email': {
+      if (!v('eTo')) return '';
+      const q = [];
+      if (v('eSub'))  q.push('subject='+encodeURIComponent(v('eSub')));
+      if (v('eBody')) q.push('body='+encodeURIComponent($('eBody').value));
+      return 'mailto:'+v('eTo') + (q.length ? '?'+q.join('&') : '');
+    }
+  }
+}
+
+/* ---------- matrice ---------- */
+qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+function matrice(testo, ecc){
+  const qr = qrcode(0, ecc);
+  qr.addData(testo, 'Byte');
+  qr.make();
+  const n = qr.getModuleCount();
+  const m = [];
+  for (let r=0;r<n;r++){ m.push([]); for (let c=0;c<n;c++) m[r].push(qr.isDark(r,c)); }
+  return { n, m };
+}
+
+/* ---------- forme: un unico elenco che diventa canvas o SVG ---------- */
+// ogni forma: {t:'r', x,y,w,h, r, col}  oppure {t:'c', x,y,r, col}  oppure {t:'img', x,y,w,h}
+function forme(q, o){
+  const { n, m } = q, M = o.marg, tot = n + 2*M, F = [];
+  const occhio = (r,c) => (r<7&&c<7) || (r<7&&c>=n-7) || (r>=n-7&&c<7);
+
+  // area libera per l'immagine: quadrato centrato, in moduli, stessa parità di n
+  let buco = null;
+  if (o.logo){
+    let k = Math.round(n * o.logoPct/100); if ((n-k)%2) k++;
+    const a = (n-k)/2;
+    buco = { a, b:a+k, k };
+  }
+  const libero = (r,c) => buco && r>=buco.a && r<buco.b && c>=buco.a && c<buco.b;
+  const scuro = (r,c) => r>=0 && c>=0 && r<n && c<n && m[r][c] && !occhio(r,c) && !libero(r,c);
+
+  if (!o.trasp) F.push({ t:'r', x:0, y:0, w:tot, h:tot, r:0, col:o.bg });
+
+  for (let r=0;r<n;r++) for (let c=0;c<n;c++){
+    if (!scuro(r,c)) continue;
+    const x = c+M, y = r+M;
+    if (o.stile==='punti') F.push({ t:'c', x:x+.5, y:y+.5, r:.42, col:o.fg });
+    else if (o.stile==='quadrati') F.push({ t:'r', x, y, w:1, h:1, r:0, col:o.fg });
+    else {
+      // arrotondati: si arrotondano solo gli angoli senza vicini, così i moduli adiacenti si fondono
+      const su=scuro(r-1,c), giu=scuro(r+1,c), sx=scuro(r,c-1), dx=scuro(r,c+1), R=.5;
+      F.push({ t:'r', x, y, w:1, h:1, col:o.fg, rr:[ (!su&&!sx)?R:0, (!su&&!dx)?R:0, (!giu&&!dx)?R:0, (!giu&&!sx)?R:0 ] });
+    }
+  }
+  // i tre occhi
+  for (const [r0,c0] of [[0,0],[0,n-7],[n-7,0]]){
+    const x=c0+M, y=r0+M, t=o.occhiTondi;
+    F.push({ t:'ring', x, y, s:7, r:t?2.2:0, col:o.fg });
+    F.push({ t:'r', x:x+2, y:y+2, w:3, h:3, r:t?1:0, col:o.fg });
+  }
+  if (buco){
+    const pad = .35, x = buco.a+M, s = buco.k;
+    if (o.logoFondo) F.push({ t:'r', x:x+pad, y:x+pad, w:s-2*pad, h:s-2*pad, r:s*.18, col:o.trasp ? '#ffffff' : o.bg });
+    const i = o.logoFondo ? .9 : .2;   // margine interno, in moduli
+    F.push({ t:'img', x:x+i, y:x+i, w:s-2*i, h:s-2*i });
+  }
+  return { F, tot };
+}
+
+function rrPath(ctx, x,y,w,h, rr){
+  const [a,b,c,d] = rr;
+  ctx.moveTo(x+a,y); ctx.lineTo(x+w-b,y); b?ctx.arcTo(x+w,y,x+w,y+b,b):ctx.lineTo(x+w,y);
+  ctx.lineTo(x+w,y+h-c); c?ctx.arcTo(x+w,y+h,x+w-c,y+h,c):ctx.lineTo(x+w,y+h);
+  ctx.lineTo(x+d,y+h); d?ctx.arcTo(x,y+h,x,y+h-d,d):ctx.lineTo(x,y+h);
+  ctx.lineTo(x,y+a); a?ctx.arcTo(x,y,x+a,y,a):ctx.lineTo(x,y);
+  ctx.closePath();
+}
+function disegnaCanvas(cv, G, px, logo){
+  cv.width = cv.height = px;
+  const ctx = cv.getContext('2d'), k = px / G.tot;
+  ctx.clearRect(0,0,px,px);
+  ctx.save(); ctx.scale(k,k);
+  for (const f of G.F){
+    if (f.t==='img'){ disegnaLogo(ctx, logo, f); continue; }
+    ctx.fillStyle = f.col; ctx.beginPath();
+    if (f.t==='c') ctx.arc(f.x,f.y,f.r,0,Math.PI*2);
+    else if (f.t==='ring'){ const r=f.r, R=[r,r,r,r], ri=Math.max(0,r-1); rrPath(ctx,f.x,f.y,f.s,f.s,R); rrPath(ctx,f.x+1,f.y+1,f.s-2,f.s-2,[ri,ri,ri,ri]); ctx.fill('evenodd'); continue; }
+    else { const R = f.rr || [f.r,f.r,f.r,f.r]; if (R.some(v=>v)) rrPath(ctx,f.x,f.y,f.w,f.h,R); else ctx.rect(f.x-.004,f.y-.004,f.w+.008,f.h+.008); }
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function contiene(img, f){   // l'immagine sta dentro al riquadro mantenendo le proporzioni
+  const ar = img.naturalWidth / img.naturalHeight || 1;
+  let w=f.w, h=f.h; if (ar>1) h=w/ar; else w=h*ar;
+  return { x:f.x+(f.w-w)/2, y:f.y+(f.h-h)/2, w, h };
+}
+function disegnaLogo(ctx, img, f){ const b = contiene(img,f); ctx.drawImage(img, b.x,b.y,b.w,b.h); }
+
+const n3 = v => +v.toFixed(3);
+function svg(G, logo, logoUrl){
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${G.tot} ${G.tot}" shape-rendering="${S.stile==='quadrati'?'crispEdges':'geometricPrecision'}">`];
+  const pathRR = (x,y,w,h,[a,b,c,d]) => `M${n3(x+a)} ${n3(y)}H${n3(x+w-b)}${b?`A${b} ${b} 0 0 1 ${n3(x+w)} ${n3(y+b)}`:''}V${n3(y+h-c)}${c?`A${c} ${c} 0 0 1 ${n3(x+w-c)} ${n3(y+h)}`:''}H${n3(x+d)}${d?`A${d} ${d} 0 0 1 ${n3(x)} ${n3(y+h-d)}`:''}V${n3(y+a)}${a?`A${a} ${a} 0 0 1 ${n3(x+a)} ${n3(y)}`:''}Z`;
+  // i moduli dello stesso colore vanno in un solo path: file più leggero
+  let moduli = '', colMod = null;
+  for (const f of G.F){
+    if (f.t==='r' && f.w===1 && f.h===1 && !f.r){
+      colMod = f.col;
+      moduli += f.rr && f.rr.some(v=>v) ? pathRR(f.x,f.y,1,1,f.rr) : `M${f.x} ${f.y}h1v1h-1z`;
+      continue;
+    }
+    if (f.t==='c'){ colMod = f.col; moduli += `M${n3(f.x-f.r)} ${f.y}a${f.r} ${f.r} 0 1 0 ${n3(2*f.r)} 0a${f.r} ${f.r} 0 1 0 ${n3(-2*f.r)} 0z`; continue; }
+    if (moduli){ out.push(`<path fill="${colMod}" d="${moduli}"/>`); moduli=''; }
+    if (f.t==='r') out.push(`<rect x="${n3(f.x)}" y="${n3(f.y)}" width="${n3(f.w)}" height="${n3(f.h)}"${f.r?` rx="${n3(f.r)}"`:''} fill="${f.col}"/>`);
+    else if (f.t==='ring'){ const r=f.r, ri=Math.max(0,r-1); out.push(`<path fill="${f.col}" fill-rule="evenodd" d="${pathRR(f.x,f.y,f.s,f.s,[r,r,r,r])}${pathRR(f.x+1,f.y+1,f.s-2,f.s-2,[ri,ri,ri,ri])}"/>`); }
+    else if (f.t==='img'){ const b = contiene(logo,f); out.push(`<image x="${n3(b.x)}" y="${n3(b.y)}" width="${n3(b.w)}" height="${n3(b.h)}" href="${logoUrl}" xlink:href="${logoUrl}" preserveAspectRatio="xMidYMid meet"/>`); }
+  }
+  if (moduli) out.push(`<path fill="${colMod}" d="${moduli}"/>`);
+  out.push('</svg>');
+  return out.join('');
+}
+
+/* ---------- controlli ---------- */
+function opzioni(){
+  return {
+    stile:S.stile, occhiTondi:$('occhiTondi').checked,
+    fg:$('colFg').value, bg:$('colBg').value, trasp:$('trasp').checked,
+    marg:+$('marg').value, logo:!!S.logo, logoPct:+$('logoPct').value, logoFondo:$('logoFondo').checked,
+    ecc: S.logo ? 'H' : $('ecc').value,
+  };
+}
+const lum = h => { const v=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(c=>c<=.03928?c/12.92:((c+.055)/1.055)**2.4); return .2126*v[0]+.7152*v[1]+.0722*v[2]; };
+
+let timer = null;
+function aggiorna(){ clearTimeout(timer); timer = setTimeout(genera, 60); salva(); }
+function genera(){
+  const o = opzioni(), t = testoQR();
+  $('ecc').disabled = !!S.logo;
+  if (S.logo) $('ecc').value = 'H';
+  $('margTxt').textContent = o.marg + (o.marg===1?' modulo':' moduli');
+  $('logoPctTxt').textContent = o.logoPct + '%';
+  $('colFgTxt').textContent = o.fg; $('colBgTxt').textContent = o.trasp ? '' : o.bg;
+  const vuoto = !t;
+  $('prev').hidden = vuoto; $('vuoto').hidden = !vuoto;
+  for (const b of ['bPng','bSvg','bCopia']) $(b).disabled = vuoto;
+  if (vuoto){ $('stato').textContent=''; $('dett').textContent=''; S.ultimo=null; return; }
+
+  let q;
+  try { q = matrice(t, o.ecc); }
+  catch(e){ $('stato').className='stato ko'; $('stato').textContent='Testo troppo lungo per un QR code.'; $('dett').textContent=''; S.ultimo=null; return; }
+  const G = forme(q, o);
+  S.ultimo = { G, o, q };
+  disegnaCanvas($('prev'), G, 720, S.logo);
+  $('dett').textContent = `${q.n}×${q.n} moduli · ${new TextEncoder().encode(t).length} byte · correzione ${o.ecc}`;
+  verifica(t, o);
+}
+
+// rilegge il QR appena disegnato: se il lettore non lo decodifica, l'immagine o i colori lo disturbano
+function verifica(t, o){
+  const st = $('stato');
+  const cv = document.createElement('canvas');
+  // jsQR non riconosce lo stile a punti (i telefoni sì): per la verifica lo si disegna a quadrati,
+  // tanto quello che interessa controllare sono immagine e colori
+  const G = o.stile==='punti' ? forme(S.ultimo.q, { ...o, stile:'quadrati' }) : S.ultimo.G;
+  disegnaCanvas(cv, G, 480, S.logo);
+  const ctx = cv.getContext('2d');
+  // con lo sfondo trasparente lo si legge su bianco, come capiterà quasi sempre
+  if (o.trasp){ ctx.globalCompositeOperation='destination-over'; ctx.fillStyle='#fff'; ctx.fillRect(0,0,480,480); }
+  const d = ctx.getImageData(0,0,480,480);
+  const r = window.jsQR ? jsQR(d.data, 480, 480, { inversionAttempts:'attemptBoth' }) : undefined;
+  const bg = o.trasp ? '#ffffff' : o.bg;
+  const contrasto = (Math.max(lum(o.fg),lum(bg))+.05)/(Math.min(lum(o.fg),lum(bg))+.05);
+  const chiaroSuScuro = lum(o.fg) > lum(bg);
+  if (r === undefined){ st.className='stato'; st.textContent=''; return; }
+  if (r && r.data === t){
+    if (chiaroSuScuro){ st.className='stato ko'; st.textContent='⚠ QR chiaro su fondo scuro: molti telefoni non lo leggono.'; }
+    else if (contrasto < 4){ st.className='stato ko'; st.textContent='⚠ Leggibile, ma con poco contrasto fra i colori.'; }
+    else { st.className='stato ok'; st.textContent='✓ Verificato: il QR si legge correttamente'; }
+  } else {
+    st.className='stato ko';
+    st.textContent = S.logo ? '✗ Non si legge: riduci l\'immagine o aumenta il contrasto.' : '✗ Non si legge: aumenta il contrasto fra i colori.';
+  }
+}
+
+/* ---------- immagine ---------- */
+function caricaLogo(file){
+  if (!file || !file.type.startsWith('image/')) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      S.logo = img; S.logoUrl = fr.result;
+      $('logoImg').src = fr.result;
+      $('logoVuoto').hidden = true; $('logoPieno').hidden = false;
+      aggiorna();
+    };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+$('logoVuoto').onclick = () => $('logoFile').click();
+$('logoVuoto').onkeydown = e => { if (e.key==='Enter'||e.key===' ') $('logoFile').click(); };
+$('logoFile').onchange = e => { caricaLogo(e.target.files[0]); e.target.value=''; };
+$('logoVia').onclick = () => { S.logo=null; S.logoUrl=null; $('logoVuoto').hidden=false; $('logoPieno').hidden=true; $('ecc').value = localStorage.getItem('qr-ecc') || 'M'; aggiorna(); };
+for (const ev of ['dragenter','dragover']) $('logoVuoto').addEventListener(ev, e => { e.preventDefault(); $('logoVuoto').classList.add('over'); });
+for (const ev of ['dragleave','drop']) $('logoVuoto').addEventListener(ev, e => { e.preventDefault(); $('logoVuoto').classList.remove('over'); });
+$('logoVuoto').addEventListener('drop', e => caricaLogo(e.dataTransfer.files[0]));
+document.addEventListener('paste', e => {
+  const it = [...(e.clipboardData?.items||[])].find(i => i.type.startsWith('image/'));
+  if (it){ e.preventDefault(); caricaLogo(it.getAsFile()); }
+});
+
+/* ---------- download ---------- */
+function nomeFile(ext){
+  const t = testoQR().replace(/^(https?:\/\/|mailto:|WIFI:T:\w+;S:)/i,'').replace(/[^\w\-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+  return 'qr' + (t ? '-'+t : '') + '.' + ext;
+}
+function scarica(blob, nome){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+function pngBlob(){
+  const px = +$('dim').value, cv = document.createElement('canvas');
+  disegnaCanvas(cv, S.ultimo.G, px, S.logo);
+  return new Promise(ok => cv.toBlob(ok, 'image/png'));
+}
+$('bPng').onclick = async () => { if (S.ultimo) scarica(await pngBlob(), nomeFile('png')); };
+$('bSvg').onclick = () => { if (S.ultimo) scarica(new Blob([svg(S.ultimo.G, S.logo, S.logoUrl)], {type:'image/svg+xml'}), nomeFile('svg')); };
+$('bCopia').onclick = async () => {
+  if (!S.ultimo) return;
+  const b = $('bCopia');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob() })]);
+    b.textContent = 'Copiata ✓';
+  } catch(e){ b.textContent = 'Copia non supportata qui'; }
+  setTimeout(()=> b.textContent='Copia immagine', 1800);
+};
+
+/* ---------- eventi e preferenze ---------- */
+$('tabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S.tab = b.dataset.t;
+  for (const x of $('tabs').children) x.classList.toggle('on', x===b);
+  for (const p of document.querySelectorAll('[data-p]')) p.hidden = p.dataset.p !== S.tab;
+  aggiorna();
+};
+$('stili').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S.stile = b.dataset.s;
+  for (const x of $('stili').children) x.classList.toggle('on', x===b);
+  aggiorna();
+};
+$('ecc').onchange = () => { localStorage.setItem('qr-ecc', $('ecc').value); aggiorna(); };
+document.querySelectorAll('input, textarea, select').forEach(el => {
+  if (el.id==='logoFile' || el.id==='ecc') return;
+  el.addEventListener('input', aggiorna);
+});
+
+const PREF = ['colFg','colBg','trasp','marg','occhiTondi','logoPct','logoFondo','dim'];
+function salva(){
+  const p = { stile:S.stile };
+  for (const id of PREF) p[id] = $(id).type==='checkbox' ? $(id).checked : $(id).value;
+  localStorage.setItem('qr-pref', JSON.stringify(p));
+}
+try {
+  const p = JSON.parse(localStorage.getItem('qr-pref') || '{}');
+  for (const id of PREF) if (id in p) { if ($(id).type==='checkbox') $(id).checked = p[id]; else $(id).value = p[id]; }
+  if (p.stile) { S.stile = p.stile; for (const x of $('stili').children) x.classList.toggle('on', x.dataset.s===S.stile); }
+  if (localStorage.getItem('qr-ecc')) $('ecc').value = localStorage.getItem('qr-ecc');
+} catch(e){}
+
+// icona per la Home dell'iPhone: un QR disegnato al volo
+(() => {
+  const cv = document.createElement('canvas');
+  disegnaCanvas(cv, forme(matrice('QR','L'), { stile:'arrotondati', occhiTondi:true, fg:'#222222', bg:'#ffffff', marg:2, logo:false }), 180, null);
+  $('touchIcon').href = cv.toDataURL();
+})();
+
+genera();
+</script>
+</body>
+</html>
