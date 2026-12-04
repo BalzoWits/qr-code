@@ -123,11 +123,16 @@
           <img id="logoImg" alt="">
           <div class="grow">
             <label style="margin-top:0">Dimensione <span id="logoPctTxt"></span></label>
-            <input type="range" id="logoPct" min="12" max="32" value="22">
+            <input type="range" id="logoPct" min="12" max="40" value="24">
           </div>
           <button class="lnk" id="logoVia">Togli</button>
         </div>
-        <label class="check"><input type="checkbox" id="logoFondo" checked> Riquadro di sfondo dietro l'immagine</label>
+        <div class="row">
+          <div><label>Spazio attorno</label>
+            <select id="logoForma"><option value="sagoma">Segue la sagoma</option><option value="tondo">Tondo</option><option value="quadrato">Quadrato</option></select></div>
+          <div><label>Distacco dai punti <span id="logoGapTxt"></span></label><input type="range" id="logoGap" min="0" max="2" step="0.25" value="0.75"></div>
+        </div>
+        <label class="check" id="sfondoViaBox"><input type="checkbox" id="sfondoVia" checked> Togli lo sfondo uniforme attorno all'immagine</label>
       </div>
     </section>
 
@@ -226,14 +231,36 @@ function forme(q, o){
   const { n, m } = q, M = o.marg, tot = n + 2*M, F = [];
   const occhio = (r,c) => (r<7&&c<7) || (r<7&&c>=n-7) || (r>=n-7&&c<7);
 
-  // area libera per l'immagine: quadrato centrato, in moduli, stessa parità di n
-  let buco = null;
-  if (o.logo){
-    let k = Math.round(n * o.logoPct/100); if ((n-k)%2) k++;
-    const a = (n-k)/2;
-    buco = { a, b:a+k, k };
+  // immagine centrata: il lato più lungo misura logoPct% del QR; i moduli vicini (entro logoGap) si tolgono
+  const lib = new Uint8Array(n*n);
+  let box = null;
+  if (o.logo && S.logo){
+    const V = (o.logoSfondoVia && S.logo.keyed) || S.logo.full;
+    const s = n*o.logoPct/100, g = o.logoGap, e = .02;
+    const w = V.ar>=1 ? s : s*V.ar, h = V.ar>=1 ? s/V.ar : s, bx = (n-w)/2, by = (n-h)/2;
+    box = { x:bx, y:by, w, h, V };
+    let fuori;
+    if (o.logoForma==='tondo'){
+      const R = Math.hypot(w,h)/2 + g, cx = n/2;
+      fuori = (r,c) => { const dx=Math.max(c-cx,0,cx-(c+1)), dy=Math.max(r-cx,0,cx-(r+1)); return dx*dx+dy*dy >= R*R; };
+    } else {
+      const rett = (r,c) => !(c+1 > bx-g+e && c < bx+w+g-e && r+1 > by-g+e && r < by+h+g-e);
+      if (o.logoForma==='quadrato') fuori = rett;
+      else {
+        // sagoma: si cerca un pixel pieno della maschera nel modulo allargato del distacco
+        const A=V.mask, W=V.w, H=V.h, kx=W/w, ky=H/h;
+        fuori = (r,c) => {
+          if (rett(r,c)) return true;
+          const x0=Math.max(0,Math.floor((c-g-bx)*kx)), x1=Math.min(W,Math.ceil((c+1+g-bx)*kx));
+          const y0=Math.max(0,Math.floor((r-g-by)*ky)), y1=Math.min(H,Math.ceil((r+1+g-by)*ky));
+          for (let y=y0;y<y1;y++) for (let x=x0;x<x1;x++) if (A[y*W+x]) return false;
+          return true;
+        };
+      }
+    }
+    for (let r=0;r<n;r++) for (let c=0;c<n;c++) if (!fuori(r,c)) lib[r*n+c]=1;
   }
-  const libero = (r,c) => buco && r>=buco.a && r<buco.b && c>=buco.a && c<buco.b;
+  const libero = (r,c) => lib[r*n+c];
   const scuro = (r,c) => r>=0 && c>=0 && r<n && c<n && m[r][c] && !occhio(r,c) && !libero(r,c);
 
   if (!o.trasp) F.push({ t:'r', x:0, y:0, w:tot, h:tot, r:0, col:o.bg });
@@ -255,12 +282,7 @@ function forme(q, o){
     F.push({ t:'ring', x, y, s:7, r:t?2.2:0, col:o.fg });
     F.push({ t:'r', x:x+2, y:y+2, w:3, h:3, r:t?1:0, col:o.fg });
   }
-  if (buco){
-    const pad = .35, x = buco.a+M, s = buco.k;
-    if (o.logoFondo) F.push({ t:'r', x:x+pad, y:x+pad, w:s-2*pad, h:s-2*pad, r:s*.18, col:o.trasp ? '#ffffff' : o.bg });
-    const i = o.logoFondo ? .9 : .2;   // margine interno, in moduli
-    F.push({ t:'img', x:x+i, y:x+i, w:s-2*i, h:s-2*i });
-  }
+  if (box) F.push({ t:'img', x:box.x+M, y:box.y+M, w:box.w, h:box.h, src:box.V.cv, url:box.V.url });
   return { F, tot };
 }
 
@@ -278,7 +300,7 @@ function disegnaCanvas(cv, G, px, logo){
   ctx.clearRect(0,0,px,px);
   ctx.save(); ctx.scale(k,k);
   for (const f of G.F){
-    if (f.t==='img'){ disegnaLogo(ctx, logo, f); continue; }
+    if (f.t==='img'){ ctx.drawImage(f.src, f.x, f.y, f.w, f.h); continue; }
     ctx.fillStyle = f.col; ctx.beginPath();
     if (f.t==='c') ctx.arc(f.x,f.y,f.r,0,Math.PI*2);
     else if (f.t==='ring'){ const r=f.r, R=[r,r,r,r], ri=Math.max(0,r-1); rrPath(ctx,f.x,f.y,f.s,f.s,R); rrPath(ctx,f.x+1,f.y+1,f.s-2,f.s-2,[ri,ri,ri,ri]); ctx.fill('evenodd'); continue; }
@@ -287,12 +309,6 @@ function disegnaCanvas(cv, G, px, logo){
   }
   ctx.restore();
 }
-function contiene(img, f){   // l'immagine sta dentro al riquadro mantenendo le proporzioni
-  const ar = img.naturalWidth / img.naturalHeight || 1;
-  let w=f.w, h=f.h; if (ar>1) h=w/ar; else w=h*ar;
-  return { x:f.x+(f.w-w)/2, y:f.y+(f.h-h)/2, w, h };
-}
-function disegnaLogo(ctx, img, f){ const b = contiene(img,f); ctx.drawImage(img, b.x,b.y,b.w,b.h); }
 
 const n3 = v => +v.toFixed(3);
 function svg(G, logo, logoUrl){
@@ -310,7 +326,7 @@ function svg(G, logo, logoUrl){
     if (moduli){ out.push(`<path fill="${colMod}" d="${moduli}"/>`); moduli=''; }
     if (f.t==='r') out.push(`<rect x="${n3(f.x)}" y="${n3(f.y)}" width="${n3(f.w)}" height="${n3(f.h)}"${f.r?` rx="${n3(f.r)}"`:''} fill="${f.col}"/>`);
     else if (f.t==='ring'){ const r=f.r, ri=Math.max(0,r-1); out.push(`<path fill="${f.col}" fill-rule="evenodd" d="${pathRR(f.x,f.y,f.s,f.s,[r,r,r,r])}${pathRR(f.x+1,f.y+1,f.s-2,f.s-2,[ri,ri,ri,ri])}"/>`); }
-    else if (f.t==='img'){ const b = contiene(logo,f); out.push(`<image x="${n3(b.x)}" y="${n3(b.y)}" width="${n3(b.w)}" height="${n3(b.h)}" href="${logoUrl}" xlink:href="${logoUrl}" preserveAspectRatio="xMidYMid meet"/>`); }
+    else if (f.t==='img') out.push(`<image x="${n3(f.x)}" y="${n3(f.y)}" width="${n3(f.w)}" height="${n3(f.h)}" href="${f.url}" xlink:href="${f.url}" preserveAspectRatio="none"/>`);
   }
   if (moduli) out.push(`<path fill="${colMod}" d="${moduli}"/>`);
   out.push('</svg>');
@@ -322,7 +338,8 @@ function opzioni(){
   return {
     stile:S.stile, occhiTondi:$('occhiTondi').checked,
     fg:$('colFg').value, bg:$('colBg').value, trasp:$('trasp').checked,
-    marg:+$('marg').value, logo:!!S.logo, logoPct:+$('logoPct').value, logoFondo:$('logoFondo').checked,
+    marg:+$('marg').value, logo:!!S.logo, logoPct:+$('logoPct').value,
+    logoForma:$('logoForma').value, logoGap:+$('logoGap').value, logoSfondoVia:$('sfondoVia').checked,
     ecc: S.logo ? 'H' : $('ecc').value,
   };
 }
@@ -336,6 +353,8 @@ function genera(){
   if (S.logo) $('ecc').value = 'H';
   $('margTxt').textContent = o.marg + (o.marg===1?' modulo':' moduli');
   $('logoPctTxt').textContent = o.logoPct + '%';
+  $('logoGapTxt').textContent = o.logoGap.toLocaleString('it') + (o.logoGap===1?' modulo':' moduli');
+  if (S.logo) $('logoImg').src = ((o.logoSfondoVia && S.logo.keyed) || S.logo.full).url;
   $('colFgTxt').textContent = o.fg; $('colBgTxt').textContent = o.trasp ? '' : o.bg;
   const vuoto = !t;
   $('prev').hidden = vuoto; $('vuoto').hidden = !vuoto;
@@ -380,14 +399,61 @@ function verifica(t, o){
 }
 
 /* ---------- immagine ---------- */
+// Prepara l'immagine: versione "full" (tagliata ai bordi trasparenti) e, se ha uno sfondo uniforme,
+// versione "keyed" con lo sfondo tolto partendo dai bordi. Ognuna ha la sua maschera piena per la sagoma.
+function preparaLogo(img){
+  const iw = img.naturalWidth || 512, ih = img.naturalHeight || 512, k = 600/Math.max(iw,ih);
+  const W = Math.round(iw*k), H = Math.round(ih*k);
+  const cv = document.createElement('canvas'); cv.width=W; cv.height=H;
+  const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, W, H);
+  const d = ctx.getImageData(0,0,W,H).data;
+
+  // sfondo uniforme: si parte dai pixel del bordo simili all'angolo in alto a sinistra
+  let keyed = null;
+  if (d[3] > 240){
+    const K = new Uint8ClampedArray(d), vis = new Uint8Array(W*H), st = [], tol = 48;
+    const simile = i => Math.abs(d[i*4]-d[0])<=tol && Math.abs(d[i*4+1]-d[1])<=tol && Math.abs(d[i*4+2]-d[2])<=tol && d[i*4+3]>200;
+    for (let x=0;x<W;x++){ st.push(x, (H-1)*W+x); }
+    for (let y=0;y<H;y++){ st.push(y*W, y*W+W-1); }
+    let tolti = 0;
+    while (st.length){
+      const i = st.pop(); if (vis[i] || !simile(i)) continue;
+      vis[i] = 1; K[i*4+3] = 0; tolti++;
+      const x = i%W;
+      if (x>0) st.push(i-1); if (x<W-1) st.push(i+1); if (i>=W) st.push(i-W); if (i<W*(H-1)) st.push(i+W);
+    }
+    // il bordo del disegno si sfuma un po', se no resta un alone del colore di sfondo
+    for (let i=0;i<W*H;i++) if (!vis[i] && K[i*4+3] && ((i%W>0&&vis[i-1])||(i%W<W-1&&vis[i+1])||(i>=W&&vis[i-W])||(i<W*(H-1)&&vis[i+W]))) K[i*4+3] = 140;
+    if (tolti > W*H*.03 && tolti < W*H*.97) keyed = versione(K, W, H);
+  }
+  return { full: versione(d, W, H), keyed };
+}
+function versione(px, W, H){
+  // ritaglio ai pixel visibili
+  let x0=W, y0=H, x1=-1, y1=-1;
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (px[(y*W+x)*4+3] > 20){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+  if (x1<0){ x0=0; y0=0; x1=W-1; y1=H-1; }
+  const w = x1-x0+1, h = y1-y0+1;
+  const cv = document.createElement('canvas'); cv.width=w; cv.height=h;
+  const id = new ImageData(w, h);
+  for (let y=0;y<h;y++) id.data.set(px.subarray(((y+y0)*W+x0)*4, ((y+y0)*W+x0+w)*4), y*w*4);
+  cv.getContext('2d').putImageData(id, 0, 0);
+  // maschera piena: un pixel è dentro se è visibile o chiuso fra pixel visibili sia in riga che in colonna
+  const vis = i => id.data[i*4+3] > 40;
+  const rl = new Int32Array(h).fill(w), rr = new Int32Array(h).fill(-1), ct = new Int32Array(w).fill(h), cb = new Int32Array(w).fill(-1);
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++) if (vis(y*w+x)){ if(x<rl[y])rl[y]=x; rr[y]=x; if(y<ct[x])ct[x]=y; cb[x]=y; }
+  const mask = new Uint8Array(w*h);
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++) mask[y*w+x] = vis(y*w+x) || (x>=rl[y] && x<=rr[y] && y>=ct[x] && y<=cb[x]) ? 1 : 0;
+  return { cv, url: cv.toDataURL('image/png'), w, h, ar: w/h, mask };
+}
 function caricaLogo(file){
   if (!file || !file.type.startsWith('image/')) return;
   const fr = new FileReader();
   fr.onload = () => {
     const img = new Image();
     img.onload = () => {
-      S.logo = img; S.logoUrl = fr.result;
-      $('logoImg').src = fr.result;
+      S.logo = preparaLogo(img);
+      $('sfondoViaBox').hidden = !S.logo.keyed;
       $('logoVuoto').hidden = true; $('logoPieno').hidden = false;
       aggiorna();
     };
@@ -398,7 +464,7 @@ function caricaLogo(file){
 $('logoVuoto').onclick = () => $('logoFile').click();
 $('logoVuoto').onkeydown = e => { if (e.key==='Enter'||e.key===' ') $('logoFile').click(); };
 $('logoFile').onchange = e => { caricaLogo(e.target.files[0]); e.target.value=''; };
-$('logoVia').onclick = () => { S.logo=null; S.logoUrl=null; $('logoVuoto').hidden=false; $('logoPieno').hidden=true; $('ecc').value = localStorage.getItem('qr-ecc') || 'M'; aggiorna(); };
+$('logoVia').onclick = () => { S.logo=null; $('logoVuoto').hidden=false; $('logoPieno').hidden=true; $('ecc').value = localStorage.getItem('qr-ecc') || 'M'; aggiorna(); };
 for (const ev of ['dragenter','dragover']) $('logoVuoto').addEventListener(ev, e => { e.preventDefault(); $('logoVuoto').classList.add('over'); });
 for (const ev of ['dragleave','drop']) $('logoVuoto').addEventListener(ev, e => { e.preventDefault(); $('logoVuoto').classList.remove('over'); });
 $('logoVuoto').addEventListener('drop', e => caricaLogo(e.dataTransfer.files[0]));
@@ -453,7 +519,7 @@ document.querySelectorAll('input, textarea, select').forEach(el => {
   el.addEventListener('input', aggiorna);
 });
 
-const PREF = ['colFg','colBg','trasp','marg','occhiTondi','logoPct','logoFondo','dim'];
+const PREF = ['colFg','colBg','trasp','marg','occhiTondi','logoPct','logoForma','logoGap','sfondoVia','dim'];
 function salva(){
   const p = { stile:S.stile };
   for (const id of PREF) p[id] = $(id).type==='checkbox' ? $(id).checked : $(id).value;
